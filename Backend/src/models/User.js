@@ -132,7 +132,8 @@ const userSchema = new mongoose.Schema(
     },
 
     isActive: { type: Boolean, default: true },
-    isVerified: { type: Boolean, default: false },
+    // Temporary: new accounts can log in without email verification
+    isVerified: { type: Boolean, default: true },
     lastLogin: { type: lastLoginSchema, default: undefined },
 
     // Email verification

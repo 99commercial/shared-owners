@@ -6,7 +6,7 @@ import { commonApi } from '../../services/endpoints';
 import AuthSplitLayout from '../../components/AuthSplitLayout';
 import BrandLogo from '../../components/BrandLogo';
 import Dropdown from '../../components/Dropdown';
-import { EMAIL_VERIFY_PANEL, REGISTER_PANEL } from '../../data/authPanels';
+import { REGISTER_PANEL } from '../../data/authPanels';
 import { ORGANISATION_TYPES as ORG_TYPES } from '../../data/constants';
 
 export default function RegisterForm() {
@@ -29,7 +29,7 @@ export default function RegisterForm() {
         profile: { firstName: uForm.firstName, lastName: uForm.lastName },
       });
       setRegisteredEmail(res.data.data.user.email);
-      toast.success('Account created! Please verify your email.');
+      toast.success('Account created! You can log in now.');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
@@ -48,7 +48,7 @@ export default function RegisterForm() {
         profile: { name: oForm.name, type: oForm.orgType },
       });
       setRegisteredEmail(res.data.data.user.email);
-      toast.success('Organisation registered! Please verify your email.');
+      toast.success('Organisation registered! You can log in now.');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
@@ -58,30 +58,21 @@ export default function RegisterForm() {
 
   if (registeredEmail) {
     return (
-      <AuthSplitLayout {...EMAIL_VERIFY_PANEL}>
+      <AuthSplitLayout {...REGISTER_PANEL}>
         <div className="bg-white rounded-2xl shadow-xl p-10 text-center lg:shadow-none lg:p-0 lg:rounded-none">
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Verify your email</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">You&apos;re all set</h2>
           <p className="text-gray-500 mb-6 text-sm">
-            We&apos;ve sent a verification link to <strong>{registeredEmail}</strong>. Click it to activate
-            your account — you can sign in once your email is verified. The link expires in 24 hours.
+            Your account for <strong>{registeredEmail}</strong> is ready.
+            You can log in directly — no email verification needed.
           </p>
           <Link to="/login" className="btn-primary w-full flex items-center justify-center">
             Go to Sign in
           </Link>
-          <p className="text-sm text-gray-500 mt-4">
-            Link expired or didn&apos;t arrive?{' '}
-            <Link
-              to={`/resend-verification?email=${encodeURIComponent(registeredEmail)}`}
-              className="text-primary-600 hover:text-primary-700 font-medium"
-            >
-              Resend verification email
-            </Link>
-          </p>
         </div>
       </AuthSplitLayout>
     );

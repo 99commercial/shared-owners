@@ -43,12 +43,11 @@ const register = async (payload = {}) => {
     email: normalisedEmail,
     passwordHash: await sessionService.hashPassword(password),
     role: ROLES.USER,
+    isVerified: true,
     userProfile: profileService.pickProfileFields(ROLES.USER, profile),
   });
 
-  // No session until the email is verified; mail errors are logged but do not fail registration
-  await authService.sendVerificationEmail(user, FRONTEND_URL);
-  return { user, message: 'Account created. Check your inbox and verify your email address to log in' };
+  return { user, message: 'Account created. You can log in now.' };
 };
 
 const login = async (payload, client) => {

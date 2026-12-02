@@ -46,12 +46,11 @@ const generateUniqueOrgSlug = async (name) => {
 
 // ── Register ─────────────────────────────────────────────────────────────
 
-const VERIFY_TO_LOGIN_MESSAGE =
-  'Account created. Check your inbox and verify your email address to log in';
+const REGISTER_SUCCESS_MESSAGE = 'Account created. You can log in now.';
 
 /**
- * Unified register. No session is started: the account can log in only after
- * the email address is verified.
+ * Unified register. Accounts are created verified for now so login works
+ * without email confirmation.
  * Body: { type: 'user' | 'organisation', email, password, profile: { ... } }
  */
 const register = async (payload = {}) => {
@@ -92,11 +91,11 @@ const register = async (payload = {}) => {
       email: normalisedEmail,
       passwordHash: await sessionService.hashPassword(password),
       role: ROLES.ORGANISATION,
+      isVerified: true,
       organisationProfile: profileData,
     });
 
-    await authService.sendVerificationEmail(organisation, FRONTEND_URL);
-    return { user: organisation, role: ROLES.ORGANISATION, message: VERIFY_TO_LOGIN_MESSAGE };
+    return { user: organisation, role: ROLES.ORGANISATION, message: REGISTER_SUCCESS_MESSAGE };
   }
 
   // type === 'user'
@@ -104,11 +103,11 @@ const register = async (payload = {}) => {
     email: normalisedEmail,
     passwordHash: await sessionService.hashPassword(password),
     role: ROLES.USER,
+    isVerified: true,
     userProfile: profileService.pickProfileFields(ROLES.USER, profile),
   });
 
-  await authService.sendVerificationEmail(user, FRONTEND_URL);
-  return { user, role: ROLES.USER, message: VERIFY_TO_LOGIN_MESSAGE };
+  return { user, role: ROLES.USER, message: REGISTER_SUCCESS_MESSAGE };
 };
 
 // ── Login ─────────────────────────────────────────────────────────────────

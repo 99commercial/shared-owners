@@ -72,14 +72,13 @@ const register = async (payload = {}) => {
     email: normalisedEmail,
     passwordHash: await sessionService.hashPassword(password),
     role: ROLES.ORGANISATION,
+    isVerified: true,
     organisationProfile: profileData,
   });
 
-  // No session until the email is verified; mail errors are logged but do not fail registration
-  await authService.sendVerificationEmail(organisation, FRONTEND_URL);
   return {
     user: organisation,
-    message: 'Organisation registered. Check your inbox and verify your email address to log in',
+    message: 'Organisation registered. You can log in now.',
   };
 };
 

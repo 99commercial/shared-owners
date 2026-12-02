@@ -13,7 +13,7 @@ export const REGISTER_PANEL = {
   imageAlt: 'Illustration of a house beside a signed ownership agreement',
   title: 'Start your journey to owning a home',
   subtitle: 'Create a free account as an individual or an organisation and list, discover and manage shared ownership homes in one place.',
-  highlights: ['Free to join', 'Individuals & organisations', 'Email-verified accounts'],
+  highlights: ['Free to join', 'Individuals & organisations', 'Ready to sign in'],
 };
 
 export const PASSWORD_PANEL = {

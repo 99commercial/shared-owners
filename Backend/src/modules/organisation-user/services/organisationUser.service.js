@@ -80,8 +80,8 @@ const findOrganisationToJoin = async (email, organisationSlug) => {
 };
 
 /**
- * Self sign-up with a company email. The account stays pending (isVerified false)
- * and cannot log in until the organisation or one of its admins approves it.
+ * Self sign-up with a company email.
+ * Temporary: accounts are created verified so they can log in without org approval.
  */
 const register = async (payload = {}) => {
   const { email, password, profile, organisationSlug } = payload;
@@ -106,14 +106,14 @@ const register = async (payload = {}) => {
     passwordHash: await sessionService.hashPassword(password),
     role: ROLES.ORGANISATION_USER,
     organisationId: organisation._id,
-    isVerified: false,
+    isVerified: true,
     organisationUserProfile: profileService.pickProfileFields(ROLES.ORGANISATION_USER, profile),
   });
 
   return {
     user,
     organisation: { name: organisation.organisationProfile?.name, slug: organisation.organisationProfile?.slug },
-    message: 'Registration received. You can log in once your organisation approves your account',
+    message: 'Registration received. You can log in now.',
   };
 };
 
