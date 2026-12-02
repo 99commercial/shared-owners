@@ -37,16 +37,25 @@ const LOCAL_FRONTEND_URL = 'http://localhost:5001';
 
 const isLocalhostUrl = (url) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i.test(url);
 
+/** True on Render even if NODE_ENV was left as development / Start Command is `npm run dev`. */
+const isDeployedEnvironment = () => {
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  return (
+    nodeEnv === 'production' ||
+    process.env.RENDER === 'true' ||
+    Boolean(process.env.RENDER_EXTERNAL_URL)
+  );
+};
+
 /**
  * Links in emails (verify / reset / chat) must point at the matching frontend.
- * - production → FRONTEND_URL (if non-localhost) or https://shared-owners.onrender.com
- * - local/dev  → FRONTEND_URL or http://localhost:5001
+ * - deployed/production → FRONTEND_URL (if non-localhost) or https://shared-owners.onrender.com
+ * - local/dev           → FRONTEND_URL or http://localhost:5001
  */
 const resolveFrontendUrl = () => {
   const explicit = (process.env.FRONTEND_URL || '').trim().replace(/\/$/, '');
-  const nodeEnv = process.env.NODE_ENV || 'development';
 
-  if (nodeEnv === 'production') {
+  if (isDeployedEnvironment()) {
     if (explicit && !isLocalhostUrl(explicit)) return explicit;
     return PRODUCTION_FRONTEND_URL;
   }

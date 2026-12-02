@@ -10,11 +10,29 @@ const getTransporter = () => {
           host: config.mail.host,
           port: config.mail.port,
           secure: config.mail.secure,
+          requireTLS: !config.mail.secure && config.mail.port === 587,
           auth: config.mail.user ? { user: config.mail.user, pass: config.mail.pass } : undefined,
+          connectionTimeout: 20_000,
+          greetingTimeout: 20_000,
+          socketTimeout: 30_000,
         })
       : nodemailer.createTransport({ jsonTransport: true });
   }
   return transporter;
+};
+
+const formatMailError = (err) => {
+  const message = err?.message || String(err);
+  const looksLikeTimeout = /timeout|ETIMEDOUT|ECONNREFUSED/i.test(message);
+  const onRender = process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
+
+  if (looksLikeTimeout && onRender) {
+    return (
+      `${message}. Render free web services block outbound SMTP (ports 465/587). ` +
+      'Upgrade the service to a paid instance, or send mail over an HTTPS API (e.g. Resend/SendGrid).'
+    );
+  }
+  return message;
 };
 
 /** message: { to, subject, text, html } */
@@ -36,8 +54,9 @@ const sendMailSafely = async (message) => {
     await sendMail(message);
     return { to: message.to, sent: true };
   } catch (err) {
-    console.error(`Failed to send email to ${message.to}:`, err.message);
-    return { to: message.to, sent: false, error: err.message };
+    const error = formatMailError(err);
+    console.error(`Failed to send email to ${message.to}:`, error);
+    return { to: message.to, sent: false, error };
   }
 };
 
