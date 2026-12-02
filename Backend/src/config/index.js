@@ -32,11 +32,33 @@ const parseOrigins = (value) => {
 
 const corsOrigin = parseOrigins(process.env.CORS_ORIGIN);
 
+const PRODUCTION_FRONTEND_URL = 'https://shared-owners.onrender.com';
+const LOCAL_FRONTEND_URL = 'http://localhost:5001';
+
+const isLocalhostUrl = (url) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i.test(url);
+
+/**
+ * Links in emails (verify / reset / chat) must point at the matching frontend.
+ * - production → FRONTEND_URL (if non-localhost) or https://shared-owners.onrender.com
+ * - local/dev  → FRONTEND_URL or http://localhost:5001
+ */
+const resolveFrontendUrl = () => {
+  const explicit = (process.env.FRONTEND_URL || '').trim().replace(/\/$/, '');
+  const nodeEnv = process.env.NODE_ENV || 'development';
+
+  if (nodeEnv === 'production') {
+    if (explicit && !isLocalhostUrl(explicit)) return explicit;
+    return PRODUCTION_FRONTEND_URL;
+  }
+
+  return explicit || LOCAL_FRONTEND_URL;
+};
+
 const config = {
   port: process.env.PORT || 3000,
   corsOrigin,
-  /** Base URL used for links in emails (verification, password reset) */
-  frontendUrl: process.env.FRONTEND_URL || (process.env.CORS_ORIGIN || '').split(',')[0].trim() || 'http://localhost:5001',
+  /** Base URL used for links in emails (verification, password reset, chat) */
+  frontendUrl: resolveFrontendUrl(),
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/shared_ownership',
   nodeEnv: process.env.NODE_ENV || 'development',
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
