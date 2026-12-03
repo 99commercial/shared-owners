@@ -2,14 +2,14 @@ const developmentService = require('../../../utils/development.service');
 
 /**
  * Same rules as properties: only developments the user created or is assigned
- * to, publishing only submits for approval, and there is no delete.
+ * to, publish goes live immediately (no approval), and there is no delete.
  * `user` is req.user: { id, organisationId }.
  */
 const ownerContext = (user) => ({
   ownerId: user.organisationId,
   actorId: user.id,
   memberId: user.id,
-  requiresApproval: true,
+  requiresApproval: false,
 });
 
 const createDevelopment = (user, body) =>

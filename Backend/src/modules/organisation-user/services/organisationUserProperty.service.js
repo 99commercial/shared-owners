@@ -2,8 +2,9 @@ const propertyService = require('../../../utils/property.service');
 
 /**
  * Organisation users work on the organisation's listings, but only ones they
- * created or are assigned to. Complete listings are submitted for approval by
- * the organisation instead of going live. There is no delete for this role.
+ * created or are assigned to. Complete listings go live immediately (same as
+ * the organisation account) — only individual `user` listings need platform
+ * admin approval. There is no delete for this role.
  * `user` is req.user: { id, organisationId }.
  */
 const ownerContext = (user) => ({
@@ -11,7 +12,7 @@ const ownerContext = (user) => ({
   ownerId: user.organisationId,
   actorId: user.id,
   memberId: user.id,
-  requiresApproval: true,
+  requiresApproval: false,
 });
 
 const createProperty = (user, body) => propertyService.createProperty(ownerContext(user), body);

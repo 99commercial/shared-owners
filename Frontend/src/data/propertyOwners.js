@@ -49,7 +49,7 @@ export const PROPERTY_OWNERS = Object.freeze({
     api: orgUserApi,
     basePath: '/org-user',
     listTitle: 'My Properties',
-    requiresApproval: true,
+    requiresApproval: false,
     hasDevelopments: true,
     canDelete: false,
   }),

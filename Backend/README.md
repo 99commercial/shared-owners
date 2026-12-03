@@ -90,7 +90,7 @@ The server sets these from the logged-in user. They are never taken from the req
 | `isPremium` | Boolean | Unlocks Extras tab, FAQs and Walkly tour URL |
 | `publishedAt` | Date | First time it went `live` |
 | `moderation` | `{ reason, by, at }` | Set when an admin suspends a listing |
-| `approval` | `{ requestType, submittedAt, submittedBy, decision, reason, reviewedBy, reviewedAt }` | Listings that need approval: individual users' (platform admin approves) and organisation users' (organisation / organisation admin approves). `requestType` is `create` (never been live) or `edit` (has been live), which decides the queue |
+| `approval` | `{ requestType, submittedAt, submittedBy, decision, reason, reviewedBy, reviewedAt }` | Listings that need approval: individual `user` listings only (platform admin approves). Organisation-owned listings (including ones created by organisation admins / users) go live without approval. `requestType` is `create` (never been live) or `edit` (has been live), which decides the queue |
 | `completion` | `{ isComplete, completedSections, missingSections }` | Recomputed on every section save, so list pages can show progress without loading the tabs |
 
 `status` is whether the listing is visible. Market availability (`coming_soon`, `available`, `under_offer`, `sold`) is a separate field on the Details tab.
@@ -309,9 +309,8 @@ draft ──► pending_approval ──► live ──► archived ──► dra
 any ──► suspended ──► previous status   (admin only)
 ```
 
-- `organisation` and `organisation-admin` publish directly.
+- `organisation`, `organisation-admin`, and `organisation-user` publish directly (no approval).
 - `user` listings need platform-admin approval on create and on every edit; the listing is not live while an edit is pending.
-- `organisation-user` can only submit for approval; `organisation` or `organisation-admin` approves.
 
 ---
 
@@ -322,7 +321,7 @@ any ──► suspended ──► previous status   (admin only)
 | `user` | Own listings | yes | own | needs admin approval | own | — |
 | `organisation` | All org listings | yes | all org | yes | all org | yes |
 | `organisation-admin` | All org listings | yes | all org | yes + approve | all org | yes |
-| `organisation-user` | Org listings they created or are assigned to | yes | those | submit only | no | no |
+| `organisation-user` | Org listings they created or are assigned to | yes | those | yes | no | no |
 | `admin` | All listings | no | no | approves / rejects `user` listings | all (soft delete) | no |
 
 Dashboard header counts (Live Properties, Premium Listings, etc.) come from `Property` alone.
@@ -420,7 +419,7 @@ Only `organisation`, `organisation-admin` and `organisation-user` can create dev
 
 These fields are on the main schema, not the Details tab schema, because search and dashboards filter on them.
 
-Publishing is saved as its own section (`publishing`: `{ publish, homesForLondoners }`) and needs the "to publish" fields above. For `organisation-user`, `publish: true` only submits (`pending_approval`), they cannot unpublish a live development, and editing a live development sends it back to `pending_approval`.
+Publishing is saved as its own section (`publishing`: `{ publish, homesForLondoners }`) and needs the "to publish" fields above. Organisation roles (including `organisation-user`) publish directly to `live` with no approval step.
 
 Changing `status` affects **only the development**, not its properties. A separate "unpublish entire development" action (service/API) unpublishes the development and all its properties together.
 
@@ -497,8 +496,8 @@ These are resolved when a property is read. Nothing is copied into the property 
 |---|---|---|---|---|---|
 | `user` | — | no | no | no | no |
 | `organisation` | All own developments | yes | yes | yes | yes |
-| `organisation-admin` | All org developments | yes | yes | yes + approve | yes |
-| `organisation-user` | Developments they created or are assigned to | yes | those | submit only | no |
+| `organisation-admin` | All org developments | yes | yes | yes | yes |
+| `organisation-user` | Developments they created or are assigned to | yes | those | yes | no |
 | `admin` | All | no | no | — | all (soft delete; its properties are unlinked) |
 
 | Index | Purpose |
