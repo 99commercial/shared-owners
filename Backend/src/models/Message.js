@@ -7,8 +7,9 @@ const messageSchema = new mongoose.Schema(
     conversation: { type: ObjectId, ref: 'Conversation', required: true },
     sender: { type: ObjectId, ref: 'User', required: true },
     body: { type: String, required: true, maxlength: 2000 },
-    /** Set when the other side opens the thread. Unread messages can trigger one email. */
+    /** Set when the other side opens the thread. */
     readAt: { type: Date, default: null },
+    /** Set once a receiver notification email has been claimed / sent for this message. */
     emailSentAt: { type: Date, default: null },
   },
   { timestamps: true }

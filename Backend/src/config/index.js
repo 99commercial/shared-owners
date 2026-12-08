@@ -88,7 +88,10 @@ const config = {
     /** Check the SMTP login when the server starts (logs the result, never blocks startup) */
     verifyOnStartup: process.env.SMTP_VERIFY_ON_STARTUP === 'true',
   },
-  /** Email the unread recipient if a chat message is still unread after this long */
+  /**
+   * Immediate email goes out on every new message to the receiver.
+   * This delay is only used by the retry sweep if that first send fails.
+   */
   chat: {
     unreadEmailAfterMs: (Number(process.env.CHAT_UNREAD_EMAIL_MINUTES) || 15) * 60 * 1000,
   },

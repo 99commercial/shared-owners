@@ -208,6 +208,7 @@ const addMessage = async (actor, conversation, text) => {
     }
   );
   await markSideRead(actor, conversation);
+  queueReceiverEmail(message);
   const users = await loadUsers([actor.id]);
   const companies = await loadCompanies(users);
   return presentMessage(actor, message, users, companies);
@@ -365,10 +366,19 @@ const notifyOne = async (message) => {
   let sent = false;
   let attempted = false;
 
+  const senderUser = users.get(String(message.sender));
+  const senderEmails = new Set(
+    [
+      senderUser?.email,
+      senderUser?.organisationProfile?.contactEmail,
+    ]
+      .filter(Boolean)
+      .map((value) => String(value).trim().toLowerCase())
+  );
+
   for (const recipient of recipients) {
     const email = recipient.email?.trim().toLowerCase();
-    const senderEmail = users.get(String(message.sender))?.email;
-    if (!email || seen.has(email) || email === senderEmail) continue;
+    if (!email || seen.has(email) || senderEmails.has(email)) continue;
     seen.add(email);
     const url = chatUrlFor(recipient.user.role, conversation._id);
     if (!url) continue;
@@ -390,6 +400,14 @@ const notifyOne = async (message) => {
   if (attempted && !sent) {
     await Message.updateOne({ _id: message._id, readAt: null }, { $unset: { emailSentAt: 1 } });
   }
+};
+
+/** Fire-and-forget: never block chat send on SMTP. Sender is never emailed. */
+const queueReceiverEmail = (message) => {
+  notifyOne(message.toObject ? message.toObject() : message).catch(async (err) => {
+    console.error(`Chat email failed for message ${message._id}:`, err.message);
+    await Message.updateOne({ _id: message._id, readAt: null }, { $unset: { emailSentAt: 1 } }).catch(() => {});
+  });
 };
 
 const notifyUnreadMessages = async () => {
