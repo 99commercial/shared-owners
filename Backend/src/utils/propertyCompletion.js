@@ -56,6 +56,14 @@ const SECTION_RULES = {
   description: (description) =>
     missingFrom(description, ['summary', 'description', 'bedrooms', 'bathrooms']),
 
+  eligibility: (eligibility) => {
+    const hasCriteria = Array.isArray(eligibility.criteria) && eligibility.criteria.length > 0;
+    const text = typeof eligibility.criteriaText === 'string'
+      ? eligibility.criteriaText.replace(/<[^>]*>/g, '').trim()
+      : '';
+    return hasCriteria || text ? [] : ['criteria'];
+  },
+
   gallery: (gallery) => (gallery.images?.length ? [] : ['images']),
 
   attachments: (attachments) => (attachments.energyCertificate?.url ? [] : ['energyCertificate']),

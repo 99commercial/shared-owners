@@ -47,26 +47,29 @@ export default function DetailHeader({ breadcrumbs, badges, title, address, stat
         ))}
       </nav>
 
-      <section className="grid lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_420px] rounded-2xl overflow-hidden border border-brand-100 shadow-sm">
-        <div className="relative overflow-hidden bg-gradient-to-br from-brand-50 via-white to-brand-50/40 p-5 sm:p-7">
+      <section className="grid lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] rounded-2xl overflow-hidden border border-brand-100 shadow-sm">
+        <div className="relative overflow-hidden bg-gradient-to-br from-brand-50 via-white to-brand-50/40 p-5 sm:p-7 min-w-0">
           <div className="absolute -right-16 -top-20 w-56 h-56 rounded-full bg-brand-100/50" />
-          <div className="relative">
+          <div className="relative min-w-0">
             <div className="flex flex-wrap gap-1.5">
               {badges.filter(Boolean).map((b) => (
                 <span key={b.label} className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${b.className || 'bg-white border border-brand-200 text-ink'}`}>{b.label}</span>
               ))}
             </div>
-            <h1 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold text-ink tracking-tight">{title}</h1>
+            <h1 className="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold text-ink tracking-tight break-words [overflow-wrap:anywhere]">{title}</h1>
             {address && (
-              <p className="flex items-start gap-1.5 mt-2 text-sm text-gray-600"><MapPin className="w-4 h-4 mt-0.5 shrink-0 text-brand-500" />{address}</p>
+              <p className="flex items-start gap-1.5 mt-2 text-sm text-gray-600 min-w-0">
+                <MapPin className="w-4 h-4 mt-0.5 shrink-0 text-brand-500" />
+                <span className="break-words [overflow-wrap:anywhere]">{address}</span>
+              </p>
             )}
             {stats.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-5">
                 {stats.map((s) => (
-                  <div key={s.label} className="rounded-xl bg-white border border-brand-100 px-4 py-3 shadow-sm">
+                  <div key={s.label} className="rounded-xl bg-white border border-brand-100 px-4 py-3 shadow-sm min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">{s.label}</p>
-                    <p className="text-lg font-extrabold text-ink mt-0.5">{s.value}</p>
-                    {s.hint && <p className="text-[11px] text-gray-500">{s.hint}</p>}
+                    <p className="text-lg font-extrabold text-ink mt-0.5 break-words [overflow-wrap:anywhere]">{s.value}</p>
+                    {s.hint && <p className="text-[11px] text-gray-500 break-words">{s.hint}</p>}
                   </div>
                 ))}
               </div>
@@ -74,9 +77,9 @@ export default function DetailHeader({ breadcrumbs, badges, title, address, stat
           </div>
         </div>
 
-        <div className="bg-slate-900 text-white p-5 sm:p-6 flex flex-col gap-5">
+        <div className="bg-slate-900 text-white p-5 sm:p-6 flex flex-col gap-5 min-w-0 overflow-hidden">
           <div className="flex justify-end"><ShareButtons title={shareTitle || title} /></div>
-          {aside}
+          <div className="min-w-0 break-words [overflow-wrap:anywhere]">{aside}</div>
         </div>
       </section>
     </>

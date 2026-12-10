@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { Field, TextInput, SelectInput } from '../../../components/FormFields';
 import SectionForm, { FieldGroup } from './SectionForm';
 import LocationPicker from './LocationPicker';
+import useSectionDraft from './useSectionDraft';
 import { clean, str, toNumber } from './formUtils';
 
 const initial = (p) => {
@@ -22,7 +22,7 @@ const initial = (p) => {
 
 /** `developments` is null for owners that can't have developments (individual users) */
 export default function LocationSection({ property, developments, onSave, saving, readOnly }) {
-  const [form, setForm] = useState(() => initial(property));
+  const [form, setForm] = useSectionDraft(property?._id, 'location', initial(property));
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
   const lat = toNumber(form.lat);
@@ -30,7 +30,7 @@ export default function LocationSection({ property, developments, onSave, saving
 
   const submit = () => {
     const hasPin = Number.isFinite(lat) && Number.isFinite(lng);
-    onSave(
+    return onSave(
       clean({
         name: form.name.trim(),
         reference: form.reference.trim(),

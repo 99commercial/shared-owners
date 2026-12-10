@@ -1,13 +1,14 @@
 import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2, AlertTriangle, Clock, XCircle, Ban, Eye, MessageSquare, Info, Building2, FileText,
-  UserCheck, Image, Video, FileCheck, Sparkles, PhoneCall, ChevronLeft, ChevronRight,
+  UserCheck, Image, Video, FileCheck, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import PageHero from '../../../components/PageHero';
 import StatusBadge from '../../../components/StatusBadge';
 import { PROPERTY_SECTIONS, SECTION_LABELS } from '../../../data/propertyOptions';
 import { EditorStepContext } from './editorContext';
 import { Banner, Stepper, ProgressSummary } from './EditorChrome';
+import { clearDraft } from './draftStore';
 import LocationSection from './LocationSection';
 import DetailsSection from './DetailsSection';
 import DescriptionSection from './DescriptionSection';
@@ -15,8 +16,6 @@ import EligibilitySection from './EligibilitySection';
 import GallerySection from './GallerySection';
 import VideoTourSection from './VideoTourSection';
 import AttachmentsSection from './AttachmentsSection';
-import ExtrasSection from './ExtrasSection';
-import EnquiryContactsSection from './EnquiryContactsSection';
 
 const SECTION_COMPONENTS = {
   location: LocationSection,
@@ -26,8 +25,6 @@ const SECTION_COMPONENTS = {
   gallery: GallerySection,
   videoTour: VideoTourSection,
   attachments: AttachmentsSection,
-  extras: ExtrasSection,
-  enquiryContacts: EnquiryContactsSection,
 };
 
 const SECTION_ICONS = {
@@ -38,8 +35,6 @@ const SECTION_ICONS = {
   gallery: Image,
   videoTour: Video,
   attachments: FileCheck,
-  extras: Sparkles,
-  enquiryContacts: PhoneCall,
 };
 
 const FIELD_LABELS = {
@@ -52,6 +47,7 @@ const FIELD_LABELS = {
   'pricing.discountPercentage': 'Discount (%)',
   images: 'At least one image',
   energyCertificate: 'Energy Performance Certificate (EPC)',
+  criteria: 'At least one criterion or eligibility text',
 };
 
 /** 'pricing.fullMarketValue' -> 'Full market value' */
@@ -91,7 +87,16 @@ function StatusBanner({ property, requiresApproval }) {
     const missing = (completion?.missingSections || []).map((k) => SECTION_LABELS[k] || k).join(', ');
     return (
       <Banner tone="gray" icon={AlertTriangle} title="Draft">
-        Complete the required steps to {requiresApproval ? 'submit it for approval' : 'publish it'}. Still missing: {missing}.
+        Complete the required steps and it will automatically{' '}
+        {requiresApproval ? 'be sent for admin approval' : 'be listed'}. Still missing: {missing}.
+      </Banner>
+    );
+  }
+  if (status === 'draft' && completion?.isComplete) {
+    return (
+      <Banner tone="amber" icon={Clock} title={requiresApproval ? 'Ready for approval' : 'Ready to list'}>
+        All required steps are complete. Saving any section will automatically{' '}
+        {requiresApproval ? 'submit this property for admin approval' : 'list this property'}.
       </Banner>
     );
   }
@@ -103,6 +108,16 @@ function StatusBanner({ property, requiresApproval }) {
     );
   }
   return null;
+}
+
+function ListingGuidanceBanner({ requiresApproval }) {
+  return (
+    <Banner tone="amber" icon={Info} title="How listing works">
+      {requiresApproval
+        ? 'Once you complete all required steps for this property, it will automatically be sent for admin approval.'
+        : 'Once you complete all required steps for this property, it will automatically be listed.'}
+    </Banner>
+  );
 }
 
 const stepState = (info) => {
@@ -144,6 +159,13 @@ export default function PropertyEditor({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSave = async (body) => {
+    await onSave(active.slug, body);
+    clearDraft(property?._id || 'new', activeKey);
+    // Create flow navigates itself to the next panel after the first save.
+    if (!isNew && next && !next.disabled) select(next.key);
+  };
+
   const ActiveSection = SECTION_COMPONENTS[activeKey];
   const missing = sections[activeKey]?.missingFields?.filter((f) => f !== 'section not saved') || [];
 
@@ -152,7 +174,7 @@ export default function PropertyEditor({
       {active.state === 'pending' && !readOnly && (
         <div className="flex items-start gap-2 rounded-lg bg-brand-50 border border-brand-200 px-4 py-3 text-xs text-brand-900">
           <Info className="w-4 h-4 shrink-0 text-brand-600" />
-          Please complete and submit the current step before proceeding to the next step.
+          Please complete and save the current step — you will move to the next panel automatically after saving.
         </div>
       )}
       <div className="flex items-center justify-between pt-4 border-t border-gray-100">
@@ -162,7 +184,7 @@ export default function PropertyEditor({
           </button>
         ) : <span />}
         {next && (
-          <button type="button" onClick={() => select(next.key)} disabled={next.disabled} className="btn-brand">
+          <button type="button" onClick={() => select(next.key)} disabled={next.disabled || active.state === 'pending'} className="btn-brand">
             Next <ChevronRight className="w-4 h-4" />
           </button>
         )}
@@ -175,7 +197,11 @@ export default function PropertyEditor({
       <PageHero
         label={isNew ? 'Create Property' : 'Edit Property'}
         title={isNew ? 'Create Property' : property.name}
-        subtitle="(Provide full property details, else property will not be listed to others)"
+        subtitle={
+          requiresApproval
+            ? 'Complete all required details and the property will automatically go for admin approval.'
+            : 'Complete all required details and the property will automatically be listed.'
+        }
         breadcrumbs={breadcrumbs}
         action={
           !isNew && (
@@ -191,6 +217,8 @@ export default function PropertyEditor({
           )
         }
       />
+
+      <ListingGuidanceBanner requiresApproval={requiresApproval} />
 
       <Stepper steps={steps} activeKey={activeKey} onSelect={select} />
 
@@ -209,7 +237,7 @@ export default function PropertyEditor({
           developments={developments}
           readOnly={readOnly}
           saving={savingSlug === active.slug}
-          onSave={(body) => onSave(active.slug, body)}
+          onSave={handleSave}
         />
       </EditorStepContext.Provider>
 

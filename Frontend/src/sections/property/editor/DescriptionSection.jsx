@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Field, TextInput, NumberInput, TextArea, SelectInput } from '../../../components/FormFields';
 import SectionForm, { FieldGroup } from './SectionForm';
+import useSectionDraft from './useSectionDraft';
 import { clean, str, toNumber, textToHtml, htmlToText, linesToList, listToLines } from './formUtils';
 import { PETS_ALLOWED, ACCESSIBILITY_STANDARDS } from '../../../data/propertyOptions';
 
@@ -15,7 +15,7 @@ const initial = (d = {}) => ({
 });
 
 export default function DescriptionSection({ property, onSave, saving, readOnly }) {
-  const [form, setForm] = useState(() => initial(property.description || {}));
+  const [form, setForm] = useSectionDraft(property?._id, 'description', initial(property.description || {}));
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
   const submit = () =>

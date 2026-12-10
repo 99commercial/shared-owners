@@ -16,6 +16,8 @@ export default function LocationCard({ id, address = {}, location, title }) {
     ['Postcode', address.postcode],
   ].filter(([, value]) => value);
 
+  if (!rows.length && !point) return null;
+
   return (
     <DetailCard
       title="Location & map"
@@ -37,12 +39,10 @@ export default function LocationCard({ id, address = {}, location, title }) {
           ))}
         </dl>
       )}
-      {point ? (
+      {point && (
         <div className="h-80 rounded-xl overflow-hidden border border-gray-200">
           <ListingMap items={[{ _id: id, location }]} getCoords={getCoords} maxZoom={15} scrollWheelZoom={false} renderPopup={() => <span className="text-sm font-semibold">{title}</span>} />
         </div>
-      ) : (
-        <div className="h-40 rounded-xl bg-gray-50 border border-dashed border-gray-200 flex items-center justify-center text-sm text-gray-400">The exact location will be shared on enquiry</div>
       )}
     </DetailCard>
   );

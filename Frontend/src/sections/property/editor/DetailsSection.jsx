@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   Field, TextInput, NumberInput, TextArea, SelectInput, YesNoSelect, CheckboxGroup,
 } from '../../../components/FormFields';
 import SectionForm, { FieldGroup } from './SectionForm';
+import useSectionDraft from './useSectionDraft';
 import {
   clean, str, toNumber, toBool, fromBool, textToHtml, htmlToText,
 } from './formUtils';
@@ -100,7 +100,7 @@ const toBody = (f) => {
 };
 
 export default function DetailsSection({ property, onSave, saving, readOnly }) {
-  const [form, setForm] = useState(() => initial(property.details || {}));
+  const [form, setForm] = useSectionDraft(property?._id, 'details', initial(property.details || {}));
   const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
   const setPricing = (key) => (value) => setForm((f) => ({ ...f, pricing: { ...f.pricing, [key]: value } }));
 

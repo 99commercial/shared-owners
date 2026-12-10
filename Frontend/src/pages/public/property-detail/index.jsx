@@ -29,6 +29,8 @@ import PropertyCard from '../../../sections/property/PropertyCard';
 
 const optionLabel = (options, value) => options.find((o) => o.value === value)?.label || labelize(value);
 const labels = (values) => (values || []).map(labelize);
+const hasValue = (value) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && !value.length);
+const hasHtml = (html) => typeof html === 'string' && html.replace(/<[^>]*>/g, '').trim().length > 0;
 const SHARED_SCHEMES = ['shared_ownership', 'shared_ownership_resale', 'older_persons_shared_ownership', 'home_ownership_long_term_disabilities'];
 
 /** Pricing rows for the scheme; `monthly` sums the regular costs a shared owner pays besides the mortgage */
@@ -138,7 +140,7 @@ export default function PropertyDetailPage() {
     { icon: Sofa, label: 'Furnishing', value: labelize(d.furnished) },
     { icon: PawPrint, label: 'Pets', value: desc.petsAllowed && optionLabel(PETS_ALLOWED, desc.petsAllowed) },
     { icon: Tag, label: 'Availability', value: labelize(availability) },
-  ];
+  ].filter((item) => hasValue(item.value));
 
   const features = [
     { label: 'Outside space', value: labels(d.outsideSpace) },
@@ -156,13 +158,20 @@ export default function PropertyDetailPage() {
     { label: 'Sewerage', value: labelize(d.sewerageSupply) },
     { label: 'Listed status', value: labelize(d.listedStatus) },
     { label: 'Flooded in last 5 years', value: yesNo(d.floodedInLast5Years) },
-  ];
+  ].filter((item) => hasValue(item.value));
 
   const documents = [
     ...(docs.brochures || []).map((file, i) => ({ label: docs.brochures.length > 1 ? `Brochure ${i + 1}` : 'Brochure', file })),
     ...SINGLE_DOCUMENTS.map(({ key, label }) => ({ label, file: docs[key] })),
     { label: 'Key information (online)', url: docs.keyInformationUrl },
-  ];
+  ].filter((item) => item.file?.url || item.url);
+
+  const hasOverview = Boolean(desc.summary) || hasHtml(desc.description) || hasHtml(desc.keyFeatures);
+  const highlightPrice = share || pricing.fullMarketValue;
+  const hasPricing = pricingRows.length > 0 || highlightPrice != null;
+  const hasFeatures = features.length > 0 || hasHtml(d.materials);
+  const hasEligibility = hasHtml(eligibility.criteriaText) || eligibility.criteria?.length > 0;
+  const galleryImages = property.gallery || [];
 
   return (
     <div className="bg-gray-50 pb-16">
@@ -193,59 +202,75 @@ export default function PropertyDetailPage() {
         />
 
         {property.announcement && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900">
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 min-w-0 overflow-hidden">
             <Megaphone className="w-5 h-5 shrink-0 mt-0.5" />
-            <p className="text-sm font-semibold">{property.announcement}</p>
+            <p className="text-sm font-semibold break-words [overflow-wrap:anywhere] min-w-0">{property.announcement}</p>
           </div>
         )}
 
-        <Gallery images={property.gallery || []} title={property.name} label={labelize(d.propertyType || snap.propertyType)} />
+        {galleryImages.length > 0 && (
+          <Gallery images={galleryImages} title={property.name} label={labelize(d.propertyType || snap.propertyType)} />
+        )}
 
-        <div className="grid lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_420px] gap-6 items-start">
-          <div className="space-y-6 min-w-0">
-            <DetailCard title="Property highlights" icon={Sparkles}>
-              <FactGrid items={highlights} />
-            </DetailCard>
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start">
+          <div className="space-y-6 min-w-0 overflow-hidden">
+            {highlights.length > 0 && (
+              <DetailCard title="Property highlights" icon={Sparkles}>
+                <FactGrid items={highlights} />
+              </DetailCard>
+            )}
 
-            <DetailCard title="Property overview" icon={Info}>
-              <div className={`grid gap-6 ${desc.keyFeatures ? 'md:grid-cols-[1fr_260px]' : ''}`}>
-                <div className="min-w-0">
-                  {desc.summary && <p className="text-lg font-semibold text-ink leading-relaxed mb-4">{desc.summary}</p>}
-                  {desc.description ? <HtmlContent html={desc.description} /> : !desc.summary && <p className="text-sm text-gray-400">No description yet.</p>}
+            {hasOverview && (
+              <DetailCard title="Property overview" icon={Info}>
+                <div className={`grid gap-6 min-w-0 ${hasHtml(desc.keyFeatures) ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,260px)]' : ''}`}>
+                  <div className="min-w-0 overflow-hidden">
+                    {desc.summary && (
+                      <p className="text-lg font-semibold text-ink leading-relaxed mb-4 break-words [overflow-wrap:anywhere]">
+                        {desc.summary}
+                      </p>
+                    )}
+                    {hasHtml(desc.description) && <HtmlContent html={desc.description} />}
+                  </div>
+                  {hasHtml(desc.keyFeatures) && (
+                    <aside className="rounded-xl border border-brand-100 bg-brand-50/60 p-4 self-start min-w-0 overflow-hidden">
+                      <p className="flex items-center gap-2 text-sm font-extrabold text-ink mb-2"><CheckCircle2 className="w-4 h-4 shrink-0 text-brand-500" /> Key features</p>
+                      <HtmlContent html={desc.keyFeatures} className="text-sm" />
+                    </aside>
+                  )}
                 </div>
-                {desc.keyFeatures && (
-                  <aside className="rounded-xl border border-brand-100 bg-brand-50/60 p-4 self-start">
-                    <p className="flex items-center gap-2 text-sm font-extrabold text-ink mb-2"><CheckCircle2 className="w-4 h-4 text-brand-500" /> Key features</p>
-                    <HtmlContent html={desc.keyFeatures} className="text-sm" />
-                  </aside>
-                )}
-              </div>
-            </DetailCard>
+              </DetailCard>
+            )}
 
-            <section className="rounded-2xl overflow-hidden bg-slate-900 text-white shadow-sm" id="pricing">
-              <header className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-white/10">
-                <h2 className="flex items-center gap-2.5 text-base font-extrabold"><span className="w-1 h-5 rounded-full bg-brand-400" /><PoundSterling className="w-4 h-4 text-brand-300" /> Scheme & pricing</h2>
-                <span className="rounded-md bg-brand-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">{labelize(scheme) || 'For sale'}</span>
-              </header>
-              <div className="p-5 sm:p-6 grid md:grid-cols-[1fr_240px] gap-6">
-                <dl className="divide-y divide-white/10">
-                  {pricingRows.map((row) => (
-                    <div key={row.label} className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="text-sm text-white/70">{row.label}</dt>
-                      <dd className="text-sm font-bold">{row.value}</dd>
+            {hasPricing && (
+              <section className="rounded-2xl overflow-hidden bg-slate-900 text-white shadow-sm" id="pricing">
+                <header className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-white/10">
+                  <h2 className="flex items-center gap-2.5 text-base font-extrabold"><span className="w-1 h-5 rounded-full bg-brand-400" /><PoundSterling className="w-4 h-4 text-brand-300" /> Scheme & pricing</h2>
+                  <span className="rounded-md bg-brand-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">{labelize(scheme) || 'For sale'}</span>
+                </header>
+                <div className={`p-5 sm:p-6 grid gap-6 ${highlightPrice != null && pricingRows.length > 0 ? 'md:grid-cols-[1fr_240px]' : ''}`}>
+                  {pricingRows.length > 0 && (
+                    <dl className="divide-y divide-white/10">
+                      {pricingRows.map((row) => (
+                        <div key={row.label} className="flex items-center justify-between gap-4 py-2.5">
+                          <dt className="text-sm text-white/70">{row.label}</dt>
+                          <dd className="text-sm font-bold">{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {highlightPrice != null && (
+                    <div className="rounded-xl bg-gradient-to-br from-brand-500 to-brand-400 p-5 self-start text-ink">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-ink/60">{share ? `${minShare}% share price` : 'Full market value'}</p>
+                      <p className="text-3xl font-extrabold mt-1">{formatMoney(highlightPrice)}</p>
+                      {monthly ? <p className="text-xs text-ink/80 mt-2">+ about <b>{formatMoney(monthly)}</b> a month in rent and charges</p> : null}
                     </div>
-                  ))}
-                </dl>
-                <div className="rounded-xl bg-gradient-to-br from-brand-500 to-brand-400 p-5 self-start text-ink">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink/60">{share ? `${minShare}% share price` : 'Full market value'}</p>
-                  <p className="text-3xl font-extrabold mt-1">{formatMoney(share || pricing.fullMarketValue)}</p>
-                  {monthly ? <p className="text-xs text-ink/80 mt-2">+ about <b>{formatMoney(monthly)}</b> a month in rent and charges</p> : null}
+                  )}
                 </div>
-              </div>
-              <p className="px-5 sm:px-6 pb-5 text-[11px] text-white/50">Figures are provided by the seller and may change. Always confirm costs with the provider and an independent mortgage adviser.</p>
-            </section>
+                <p className="px-5 sm:px-6 pb-5 text-[11px] text-white/50">Figures are provided by the seller and may change. Always confirm costs with the provider and an independent mortgage adviser.</p>
+              </section>
+            )}
 
-            {(eligibility.criteriaText || eligibility.criteria?.length > 0) && (
+            {hasEligibility && (
               <DetailCard title="Who can buy" icon={ClipboardList} id="eligibility">
                 {eligibility.criteria?.length > 0 && (
                   <div className="grid sm:grid-cols-2 gap-2.5 mb-5">
@@ -260,7 +285,7 @@ export default function PropertyDetailPage() {
                     })}
                   </div>
                 )}
-                <HtmlContent html={eligibility.criteriaText} className="text-sm" />
+                {hasHtml(eligibility.criteriaText) && <HtmlContent html={eligibility.criteriaText} className="text-sm" />}
               </DetailCard>
             )}
 
@@ -274,9 +299,9 @@ export default function PropertyDetailPage() {
                     <tbody className="divide-y divide-gray-100">
                       {d.rooms.map((room) => (
                         <tr key={room._id || room.name}>
-                          <td className="px-5 sm:px-6 py-3 font-semibold text-ink">{room.name}</td>
+                          <td className="px-5 sm:px-6 py-3 font-semibold text-ink break-words max-w-[12rem]">{room.name}</td>
                           <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{room.length && room.width ? `${room.length} × ${room.width} ${room.unit || 'm'}` : '—'}</td>
-                          <td className="px-5 sm:px-6 py-3 text-gray-500">{room.description || '—'}</td>
+                          <td className="px-5 sm:px-6 py-3 text-gray-500 break-words [overflow-wrap:anywhere]">{room.description || '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -285,23 +310,27 @@ export default function PropertyDetailPage() {
               </DetailCard>
             )}
 
-            <DetailCard title="Features & material information" icon={Wrench}>
-              <InfoList items={features} />
-              {d.materials && (
-                <div className="mt-5 rounded-xl bg-gray-50 border border-gray-100 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Construction & materials</p>
-                  <HtmlContent html={d.materials} className="text-sm" />
-                </div>
-              )}
-            </DetailCard>
+            {hasFeatures && (
+              <DetailCard title="Features & material information" icon={Wrench}>
+                <InfoList items={features} />
+                {hasHtml(d.materials) && (
+                  <div className={`${features.length ? 'mt-5' : ''} rounded-xl bg-gray-50 border border-gray-100 p-4`}>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Construction & materials</p>
+                    <HtmlContent html={d.materials} className="text-sm" />
+                  </div>
+                )}
+              </DetailCard>
+            )}
 
             <MediaCard {...(property.videoTour || {})} />
 
             <LocationCard id={property._id} address={property.address} location={property.location} title={property.name} />
 
-            <DetailCard title="Documents & attachments" icon={FileText} id="documents">
-              <DocumentsList items={documents} />
-            </DetailCard>
+            {documents.length > 0 && (
+              <DetailCard title="Documents & attachments" icon={FileText} id="documents">
+                <DocumentsList items={documents} />
+              </DetailCard>
+            )}
 
             {d.faqs?.length > 0 && (
               <DetailCard title="Frequently asked questions" icon={HelpCircle}>

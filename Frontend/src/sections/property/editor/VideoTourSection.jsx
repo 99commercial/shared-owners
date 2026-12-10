@@ -1,13 +1,13 @@
-import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Field, TextInput, SelectInput } from '../../../components/FormFields';
 import SectionForm, { FieldGroup } from './SectionForm';
+import useSectionDraft from './useSectionDraft';
 import { clean, str, isHttpsUrl } from './formUtils';
 import { VIDEO_PROVIDERS } from '../../../data/propertyOptions';
 
 export default function VideoTourSection({ property, onSave, saving, readOnly }) {
   const v = property.videoTour || {};
-  const [form, setForm] = useState({
+  const [form, setForm] = useSectionDraft(property?._id, 'videoTour', {
     videoProvider: v.videoProvider || 'none',
     videoUrl: str(v.videoUrl),
     virtualTourSupplier: str(v.virtualTourSupplier),
@@ -24,7 +24,7 @@ export default function VideoTourSection({ property, onSave, saving, readOnly })
     const bad = urls.find((k) => !isHttpsUrl(form[k].trim()));
     if (bad) return toast.error('All URLs must start with https://');
 
-    onSave(
+    return onSave(
       clean({
         videoProvider: form.videoProvider,
         videoUrl: form.videoProvider === 'none' ? undefined : form.videoUrl.trim(),

@@ -15,12 +15,10 @@ export const PROPERTY_SECTIONS = [
   { key: 'location', slug: 'location', label: 'General Details', description: 'Name, address & map pin', required: true },
   { key: 'details', slug: 'details', label: 'Property Details', description: 'Scheme, pricing & features', required: true },
   { key: 'description', slug: 'description', label: 'Description', description: 'Summary & key features', required: true },
-  { key: 'eligibility', slug: 'eligibility', label: 'Eligibility', description: 'Buyer criteria', required: false },
+  { key: 'eligibility', slug: 'eligibility', label: 'Eligibility', description: 'Buyer criteria', required: true },
   { key: 'gallery', slug: 'gallery', label: 'Images', description: 'Property photos', required: true },
   { key: 'videoTour', slug: 'video-tour', label: 'Virtual Tours', description: 'Tour links & videos', required: false },
   { key: 'attachments', slug: 'attachments', label: 'Documents', description: 'EPC & certificates', required: true },
-  { key: 'extras', slug: 'extras', label: 'Extras', description: 'Announcements & responder email', required: false },
-  { key: 'enquiryContacts', slug: 'enquiry-contacts', label: 'Enquiry Contacts', description: 'Sales contact details', required: false },
 ];
 
 export const SECTION_LABELS = Object.fromEntries(PROPERTY_SECTIONS.map((s) => [s.key, s.label]));
@@ -88,7 +86,7 @@ export const BROADBAND = [
 
 export const PETS_ALLOWED = [
   { value: 'yes', label: 'Yes' },
-  { value: 'no', label: 'No' },
+  { value: 'no', label: 'Not allowed' },
   { value: 'on_request', label: 'On request' },
 ];
 export const ACCESSIBILITY_STANDARDS = [

@@ -1,12 +1,12 @@
 const mongoose = require('mongoose');
 const { EMAIL_REGEX, tabBaseFields } = require('../shared');
 
-/** Optional listing extras (announcement, responder email) */
+/** Optional listing extras (announcement) */
 const propertyExtrasSchema = new mongoose.Schema(
   {
     ...tabBaseFields('property', 'Property'),
 
-    /** Must be one of the organisation's responder emails; copied on every enquiry */
+    /** Kept for older records; no longer collected in the editor */
     responderEmail: {
       type: String,
       trim: true,

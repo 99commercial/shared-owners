@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
-  Plus, HomeIcon, Loader2, Search, ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Pencil, Trash2, X,
+  Plus, HomeIcon, Loader2, Search, ChevronLeft, ChevronRight, ArrowDown, ArrowUp, Pencil, Trash2, X, Info,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PageHero from '../../components/PageHero';
@@ -59,7 +59,7 @@ function DeleteDialog({ owner, property, onClose }) {
 
 /** `owner` comes from PROPERTY_OWNERS */
 export default function OwnerPropertiesTable({ owner }) {
-  const { api, basePath, keys, listTitle } = owner;
+  const { api, basePath, keys, listTitle, requiresApproval } = owner;
   const columns = owner.canDelete ? [...BASE_COLUMNS, 'Delete'] : BASE_COLUMNS;
   const [params, setParams] = useSearchParams();
   const status = params.get('status') || '';
@@ -110,6 +110,18 @@ export default function OwnerPropertiesTable({ owner }) {
           </Link>
         }
       />
+
+      <div className="mb-5 border border-amber-200 bg-amber-50 text-amber-900 rounded-xl px-4 py-3 flex gap-3">
+        <Info className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+        <div className="text-sm">
+          <div className="font-semibold">How listing works</div>
+          <p className="opacity-90 mt-0.5">
+            {requiresApproval
+              ? 'When a property completes all required listing steps, it is automatically sent for admin approval.'
+              : 'When a property completes all required listing steps, it is automatically listed.'}
+          </p>
+        </div>
+      </div>
 
       <div className="dash-card p-4 mb-5">
         <div className="flex flex-col md:flex-row gap-3">

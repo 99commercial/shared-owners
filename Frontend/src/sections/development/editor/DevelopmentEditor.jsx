@@ -7,6 +7,7 @@ import StatusBadge from '../../../components/StatusBadge';
 import { DEVELOPMENT_SECTIONS } from '../../../data/developmentOptions';
 import { EditorStepContext } from '../../property/editor/editorContext';
 import { Banner, Stepper, ProgressSummary } from '../../property/editor/EditorChrome';
+import { clearDraft } from '../../property/editor/draftStore';
 import GeneralSection from './GeneralSection';
 import DetailsSection from './DetailsSection';
 import ImagesSection from './ImagesSection';
@@ -110,10 +111,22 @@ export default function DevelopmentEditor({ development, onSave, savingSlug, bre
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSave = async (body) => {
+    await onSave(active.slug, body);
+    clearDraft(development?._id || 'new', `dev:${activeKey}`);
+    if (!isNew && next && !next.disabled) select(next.key);
+  };
+
   const ActiveSection = SECTION_COMPONENTS[activeKey];
 
   const footer = (
-    <div className="px-6 pb-6">
+    <div className="px-6 pb-6 space-y-4">
+      {active.state === 'pending' && !readOnly && activeKey !== 'publishing' && (
+        <div className="flex items-start gap-2 rounded-lg bg-brand-50 border border-brand-200 px-4 py-3 text-xs text-brand-900">
+          <Info className="w-4 h-4 shrink-0 text-brand-600" />
+          Please complete and save the current step — you will move to the next panel automatically after saving.
+        </div>
+      )}
       <div className="flex items-center justify-between pt-4 border-t border-gray-100">
         {prev ? (
           <button type="button" onClick={() => select(prev.key)} className="btn-brand-outline">
@@ -121,7 +134,12 @@ export default function DevelopmentEditor({ development, onSave, savingSlug, bre
           </button>
         ) : <span />}
         {next && (
-          <button type="button" onClick={() => select(next.key)} disabled={next.disabled} className="btn-brand">
+          <button
+            type="button"
+            onClick={() => select(next.key)}
+            disabled={next.disabled || (active.state === 'pending' && activeKey !== 'publishing')}
+            className="btn-brand"
+          >
             Next <ChevronRight className="w-4 h-4" />
           </button>
         )}
@@ -151,12 +169,12 @@ export default function DevelopmentEditor({ development, onSave, savingSlug, bre
 
       <EditorStepContext.Provider value={{ icon: SECTION_ICONS[activeKey], footer }}>
         <ActiveSection
-          key={`${development?._id || 'new'}-${activeKey}-${development?.updatedAt || ''}`}
+          key={`${development?._id || 'new'}-${activeKey}`}
           development={development || {}}
           requiresApproval={requiresApproval}
           readOnly={readOnly}
           saving={savingSlug === active.slug}
-          onSave={(body) => onSave(active.slug, body)}
+          onSave={handleSave}
         />
       </EditorStepContext.Provider>
 

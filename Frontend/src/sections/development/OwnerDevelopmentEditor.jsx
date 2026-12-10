@@ -44,6 +44,10 @@ export default function OwnerDevelopmentEditor({ owner }) {
     onError: (err) => toast.error(err.response?.data?.message || 'Could not save this step'),
   });
 
+  const handleSave = async (slug, body) => {
+    await save.mutateAsync({ slug, body });
+  };
+
   const breadcrumbs = [
     { label: 'Home', to: basePath },
     { label: 'Developments', to: `${basePath}/developments` },
@@ -68,7 +72,7 @@ export default function OwnerDevelopmentEditor({ owner }) {
       breadcrumbs={breadcrumbs}
       requiresApproval={requiresApproval}
       savingSlug={save.isPending ? save.variables?.slug : null}
-      onSave={(slug, body) => save.mutate({ slug, body })}
+      onSave={handleSave}
     />
   );
 }

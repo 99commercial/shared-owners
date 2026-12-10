@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { Plus, Trash2, RefreshCw } from 'lucide-react';
 import { Field, TextInput, NumberInput, TextArea, SelectInput } from '../../../components/FormFields';
 import SectionForm from './SectionForm';
+import useSectionDraft from './useSectionDraft';
 import { clean, textToHtml, htmlToText } from './formUtils';
 import { ELIGIBILITY_CRITERIA, formatMoney } from '../../../data/propertyOptions';
 
@@ -30,52 +31,70 @@ const describe = ({ type, value }) => {
   return value === 'true' ? label : `${label}: not required`;
 };
 
+const initial = (e = {}) => ({
+  criteria: (e.criteria || []).map((c) => ({ type: c.type, value: toFormValue(c) })),
+  criteriaText: htmlToText(e.criteriaText),
+  isCustomText: Boolean(e.isCustomText),
+  newType: '',
+});
+
 export default function EligibilitySection({ property, onSave, saving, readOnly }) {
-  const e = property.eligibility || {};
-  const [criteria, setCriteria] = useState(() => (e.criteria || []).map((c) => ({ type: c.type, value: toFormValue(c) })));
-  const [criteriaText, setCriteriaText] = useState(() => htmlToText(e.criteriaText));
-  const [isCustomText, setIsCustomText] = useState(Boolean(e.isCustomText));
-  const [newType, setNewType] = useState('');
+  const [form, setForm] = useSectionDraft(property?._id, 'eligibility', initial(property.eligibility || {}));
+  const { criteria, criteriaText, isCustomText, newType } = form;
 
   const available = ELIGIBILITY_CRITERIA.filter((c) => !criteria.some((x) => x.type === c.type));
 
   const addCriterion = () => {
     if (!newType) return;
     const kind = CRITERIA_BY_TYPE[newType].kind;
-    setCriteria((list) => [...list, { type: newType, value: kind === 'boolean' ? 'true' : '' }]);
-    setNewType('');
+    setForm((f) => ({
+      ...f,
+      criteria: [...f.criteria, { type: newType, value: kind === 'boolean' ? 'true' : '' }],
+      newType: '',
+    }));
   };
 
   const updateValue = (index, value) =>
-    setCriteria((list) => list.map((c, i) => (i === index ? { ...c, value } : c)));
+    setForm((f) => ({
+      ...f,
+      criteria: f.criteria.map((c, i) => (i === index ? { ...c, value } : c)),
+    }));
 
   const generateText = () => {
     const lines = criteria.filter((c) => c.value !== '').map(describe);
-    setCriteriaText(lines.length ? `Applicants must meet the following criteria:\n\n${lines.join('\n')}` : '');
-    setIsCustomText(false);
+    setForm((f) => ({
+      ...f,
+      criteriaText: lines.length ? `Applicants must meet the following criteria:\n\n${lines.join('\n')}` : '',
+      isCustomText: false,
+    }));
   };
 
-  const submit = () =>
-    onSave(
+  const submit = () => {
+    const cleanedCriteria = criteria
+      .map((c) => ({ type: c.type, value: toApiValue(c.type, c.value) }))
+      .filter((c) => c.value !== undefined && c.value !== '');
+    if (!cleanedCriteria.length && !criteriaText.trim()) {
+      return toast.error('Add at least one eligibility criterion or eligibility text');
+    }
+    return onSave(
       clean({
-        criteria: criteria
-          .map((c) => ({ type: c.type, value: toApiValue(c.type, c.value) }))
-          .filter((c) => c.value !== undefined && c.value !== ''),
+        criteria: cleanedCriteria,
         criteriaText: textToHtml(criteriaText),
         isCustomText,
       }) || {}
     );
+  };
 
   return (
     <SectionForm
       title="Eligibility"
-      description="Criteria used to mark each enquiry as priority (meets all) or non-priority."
+      description="Required. Criteria used to mark each enquiry as priority (meets all) or non-priority."
       onSubmit={submit}
       saving={saving}
       readOnly={readOnly}
     >
       <div className="space-y-3">
-        {criteria.length === 0 && <p className="text-sm text-gray-400">No criteria added.</p>}
+        {criteria.length === 0 && <p className="text-sm text-gray-400">No criteria added yet — add criteria or write eligibility text below.</p>}
         {criteria.map((c, i) => {
           const meta = CRITERIA_BY_TYPE[c.type];
           return (
@@ -90,7 +109,7 @@ export default function EligibilitySection({ property, onSave, saving, readOnly 
                 {meta?.kind === 'text' && <TextInput value={c.value} onChange={(v) => updateValue(i, v)} placeholder="e.g. Borough of Camden" />}
               </div>
               {!readOnly && (
-                <button type="button" onClick={() => setCriteria((list) => list.filter((_, idx) => idx !== i))} className="p-2 text-gray-400 hover:text-red-600">
+                <button type="button" onClick={() => setForm((f) => ({ ...f, criteria: f.criteria.filter((_, idx) => idx !== i) }))} className="p-2 text-gray-400 hover:text-red-600">
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
@@ -101,7 +120,7 @@ export default function EligibilitySection({ property, onSave, saving, readOnly 
         {!readOnly && available.length > 0 && (
           <div className="flex gap-2">
             <div className="flex-1">
-              <SelectInput value={newType} onChange={setNewType} options={available.map((c) => ({ value: c.type, label: c.label }))} placeholder="Add a criterion…" />
+              <SelectInput value={newType} onChange={(v) => setForm((f) => ({ ...f, newType: v }))} options={available.map((c) => ({ value: c.type, label: c.label }))} placeholder="Add a criterion…" />
             </div>
             <button type="button" onClick={addCriterion} disabled={!newType} className="btn-brand-outline gap-1 text-sm">
               <Plus className="w-4 h-4" /> Add
@@ -110,7 +129,7 @@ export default function EligibilitySection({ property, onSave, saving, readOnly 
         )}
       </div>
 
-      <Field label="Eligibility text shown to buyers" floating={false}>
+      <Field label="Eligibility text shown to buyers" required floating={false}>
         <div className="flex justify-end mb-2">
           {!readOnly && (
             <button type="button" onClick={generateText} className="text-sm text-brand-700 font-medium flex items-center gap-1">
@@ -120,7 +139,7 @@ export default function EligibilitySection({ property, onSave, saving, readOnly 
         </div>
         <TextArea
           value={criteriaText}
-          onChange={(v) => { setCriteriaText(v); setIsCustomText(true); }}
+          onChange={(v) => setForm((f) => ({ ...f, criteriaText: v, isCustomText: true }))}
           rows={6}
           maxLength={10000}
         />

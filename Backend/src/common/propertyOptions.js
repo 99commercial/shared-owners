@@ -30,14 +30,13 @@ const PROPERTY_SECTIONS = Object.freeze([
   'gallery',
   'videoTour',
   'attachments',
-  'extras',
-  'enquiryContacts',
 ]);
 
 const REQUIRED_PROPERTY_SECTIONS = Object.freeze([
   'location',
   'details',
   'description',
+  'eligibility',
   'gallery',
   'attachments',
 ]);

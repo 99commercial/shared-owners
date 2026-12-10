@@ -1,17 +1,21 @@
-import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Field, TextInput } from '../../../components/FormFields';
 import SectionForm, { FieldGroup } from './SectionForm';
 import DocumentRow from './DocumentRow';
+import useSectionDraft from './useSectionDraft';
 import { str, isHttpsUrl, toDocRow as toDoc, toDocBody as toApiDoc } from './formUtils';
 import { SINGLE_DOCUMENTS, MAX_BROCHURES } from '../../../data/propertyOptions';
 
+const initial = (a = {}) => ({
+  docs: Object.fromEntries(SINGLE_DOCUMENTS.map(({ key }) => [key, toDoc(a[key])])),
+  brochures: (a.brochures || []).map(toDoc),
+  keyInformationUrl: str(a.keyInformationUrl),
+});
+
 export default function AttachmentsSection({ property, onSave, saving, readOnly }) {
-  const a = property.attachments || {};
-  const [docs, setDocs] = useState(() => Object.fromEntries(SINGLE_DOCUMENTS.map(({ key }) => [key, toDoc(a[key])])));
-  const [brochures, setBrochures] = useState(() => (a.brochures || []).map(toDoc));
-  const [keyInformationUrl, setKeyInformationUrl] = useState(str(a.keyInformationUrl));
+  const [form, setForm] = useSectionDraft(property?._id, 'attachments', initial(property.attachments || {}));
+  const { docs, brochures, keyInformationUrl } = form;
 
   const submit = () => {
     const allUrls = [...Object.values(docs), ...brochures].map((d) => d.url.trim()).filter(Boolean);
@@ -28,7 +32,7 @@ export default function AttachmentsSection({ property, onSave, saving, readOnly 
       const doc = toApiDoc(docs[key]);
       if (doc) body[key] = doc;
     });
-    onSave(body);
+    return onSave(body);
   };
 
   return (
@@ -47,7 +51,7 @@ export default function AttachmentsSection({ property, onSave, saving, readOnly 
             required={required}
             doc={docs[key]}
             readOnly={readOnly}
-            onChange={(doc) => setDocs((d) => ({ ...d, [key]: doc }))}
+            onChange={(doc) => setForm((f) => ({ ...f, docs: { ...f.docs, [key]: doc } }))}
           />
         ))}
       </FieldGroup>
@@ -56,7 +60,7 @@ export default function AttachmentsSection({ property, onSave, saving, readOnly 
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Brochures (max {MAX_BROCHURES})</h3>
           {!readOnly && brochures.length < MAX_BROCHURES && (
-            <button type="button" onClick={() => setBrochures((b) => [...b, { url: '', fileName: '' }])} className="text-sm text-brand-700 font-medium flex items-center gap-1">
+            <button type="button" onClick={() => setForm((f) => ({ ...f, brochures: [...f.brochures, { url: '', fileName: '' }] }))} className="text-sm text-brand-700 font-medium flex items-center gap-1">
               <Plus className="w-4 h-4" /> Add brochure
             </button>
           )}
@@ -69,15 +73,15 @@ export default function AttachmentsSection({ property, onSave, saving, readOnly 
               label={`Brochure ${i + 1}`}
               doc={doc}
               readOnly={readOnly}
-              onChange={(next) => setBrochures((b) => b.map((x, idx) => (idx === i ? next : x)))}
-              onRemove={() => setBrochures((b) => b.filter((_, idx) => idx !== i))}
+              onChange={(next) => setForm((f) => ({ ...f, brochures: f.brochures.map((x, idx) => (idx === i ? next : x)) }))}
+              onRemove={() => setForm((f) => ({ ...f, brochures: f.brochures.filter((_, idx) => idx !== i) }))}
             />
           ))}
         </div>
       </div>
 
       <Field label="Key information link" hint="Optional https link, e.g. to a hosted key information page">
-        <TextInput value={keyInformationUrl} onChange={setKeyInformationUrl} placeholder="https://…" />
+        <TextInput value={keyInformationUrl} onChange={(v) => setForm((f) => ({ ...f, keyInformationUrl: v }))} placeholder="https://…" />
       </Field>
     </SectionForm>
   );

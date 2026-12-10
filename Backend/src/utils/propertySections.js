@@ -277,7 +277,10 @@ const normalisers = {
   },
 
   async extras(body) {
-    return pick(body, tabFields(PropertyExtras));
+    // responderEmail is no longer collected in the editor
+    const data = pick(body, tabFields(PropertyExtras).filter((field) => field !== 'responderEmail'));
+    data.responderEmail = undefined;
+    return data;
   },
 
   async enquiryContacts(body) {

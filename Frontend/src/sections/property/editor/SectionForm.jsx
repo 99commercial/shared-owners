@@ -19,12 +19,17 @@ export function SectionHeader({ title, description }) {
   );
 }
 
-export default function SectionForm({ title, description, onSubmit, saving, readOnly, children }) {
+export default function SectionForm({ title, description, onSubmit, saving, readOnly, saveDisabled = false, children }) {
   const { footer } = useContext(EditorStepContext);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!readOnly) onSubmit();
+    if (readOnly || saveDisabled) return;
+    try {
+      await onSubmit();
+    } catch {
+      // Mutation onError already shows a toast
+    }
   };
 
   return (
@@ -35,7 +40,7 @@ export default function SectionForm({ title, description, onSubmit, saving, read
       </fieldset>
       {!readOnly && (
         <div className="px-6 pb-5 flex justify-end">
-          <button type="submit" disabled={saving} className="btn-brand">
+          <button type="submit" disabled={saving || saveDisabled} className="btn-brand">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save {title}
           </button>

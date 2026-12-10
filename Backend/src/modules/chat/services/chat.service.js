@@ -208,7 +208,12 @@ const addMessage = async (actor, conversation, text) => {
     }
   );
   await markSideRead(actor, conversation);
-  queueReceiverEmail(message);
+  // Await delivery so every message reliably emails the receiver (sender never emailed).
+  try {
+    await notifyOne(message.toObject());
+  } catch (err) {
+    console.error(`[chat-email] message ${message._id}:`, err.message);
+  }
   const users = await loadUsers([actor.id]);
   const companies = await loadCompanies(users);
   return presentMessage(actor, message, users, companies);
@@ -315,10 +320,12 @@ const startConversation = async (actor, propertyId, body) => {
 };
 
 const chatUrlFor = (role, conversationId) => {
-  const path = CHAT_PATH_BY_ROLE[role];
-  if (!path) return null;
-  return `${config.frontendUrl.replace(/\/$/, '')}${path}/${conversationId}`;
+  const base = config.frontendUrl.replace(/\/$/, '');
+  const path = CHAT_PATH_BY_ROLE[role] || '/user/messages';
+  return `${base}${path}/${conversationId}`;
 };
+
+const normalizeEmail = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
 
 const ownerRecipients = async (conversation) => {
   const [owner, property] = await Promise.all([
@@ -327,12 +334,17 @@ const ownerRecipients = async (conversation) => {
   ]);
   const recipients = [];
   if (owner) {
+    const orgContact = owner.organisationProfile?.contactEmail;
+    // Prefer public contact email for companies, but always fall back to login email.
     recipients.push({
       user: owner,
       email: owner.role === ROLES.ORGANISATION
-        ? (owner.organisationProfile?.contactEmail || owner.email)
+        ? (orgContact || owner.email)
         : owner.email,
     });
+    if (owner.role === ROLES.ORGANISATION && orgContact && normalizeEmail(orgContact) !== normalizeEmail(owner.email)) {
+      recipients.push({ user: owner, email: owner.email });
+    }
   }
   if (property?.assignedTo && String(property.assignedTo) !== String(conversation.owner)) {
     const assigned = await User.findById(property.assignedTo).select(IDENTITY_FIELDS).lean();
@@ -341,79 +353,94 @@ const ownerRecipients = async (conversation) => {
   return recipients;
 };
 
+const clearEmailClaim = (messageId) =>
+  Message.updateOne({ _id: messageId }, { $unset: { emailSentAt: 1 } });
+
+/**
+ * Email every receiver of a new chat message exactly once.
+ * Sender is never emailed. Read state does not block delivery.
+ */
 const notifyOne = async (message) => {
   const claimed = await Message.findOneAndUpdate(
-    { _id: message._id, readAt: null, emailSentAt: null },
-    { $set: { emailSentAt: new Date() } }
+    { _id: message._id, emailSentAt: null },
+    { $set: { emailSentAt: new Date() } },
+    { new: false }
   );
   if (!claimed) return;
 
-  const conversation = await Conversation.findById(message.conversation).lean();
-  if (!conversation) return;
+  try {
+    const conversation = await Conversation.findById(message.conversation).lean();
+    if (!conversation) {
+      await clearEmailClaim(message._id);
+      return;
+    }
 
-  const senderIsEnquirer = String(message.sender) === String(conversation.enquirer);
-  const recipients = senderIsEnquirer
-    ? await ownerRecipients(conversation)
-    : await User.findById(conversation.enquirer).select(IDENTITY_FIELDS).lean().then((user) => (
-      user ? [{ user, email: user.email }] : []
-    ));
+    const senderIsEnquirer = String(message.sender) === String(conversation.enquirer);
+    const recipients = senderIsEnquirer
+      ? await ownerRecipients(conversation)
+      : await User.findById(conversation.enquirer).select(IDENTITY_FIELDS).lean().then((user) => (
+        user ? [{ user, email: user.email }] : []
+      ));
 
-  const users = await loadUsers([message.sender, ...recipients.map((row) => row.user._id)]);
-  const companies = await loadCompanies(users);
-  const sender = identityOf(users.get(String(message.sender)), companies);
-  const snippet = message.body.length > 180 ? `${message.body.slice(0, 177)}…` : message.body;
-  const seen = new Set();
-  let sent = false;
-  let attempted = false;
+    if (!recipients.length) {
+      console.warn(`[chat-email] message ${message._id}: no recipients found`);
+      await clearEmailClaim(message._id);
+      return;
+    }
 
-  const senderUser = users.get(String(message.sender));
-  const senderEmails = new Set(
-    [
-      senderUser?.email,
-      senderUser?.organisationProfile?.contactEmail,
-    ]
-      .filter(Boolean)
-      .map((value) => String(value).trim().toLowerCase())
-  );
+    const users = await loadUsers([message.sender, ...recipients.map((row) => row.user._id)]);
+    const companies = await loadCompanies(users);
+    const sender = identityOf(users.get(String(message.sender)), companies);
+    const snippet = message.body.length > 180 ? `${message.body.slice(0, 177)}…` : message.body;
 
-  for (const recipient of recipients) {
-    const email = recipient.email?.trim().toLowerCase();
-    if (!email || seen.has(email) || senderEmails.has(email)) continue;
-    seen.add(email);
-    const url = chatUrlFor(recipient.user.role, conversation._id);
-    if (!url) continue;
-    attempted = true;
-    const identity = identityOf(recipient.user, companies);
-    const result = await sendMailSafely({
-      to: email,
-      ...chatMessageEmail({
-        recipientName: identity.name,
-        senderLabel: displayLabel(sender),
-        propertyName: conversation.propertyName,
-        snippet,
-        chatUrl: url,
-      }),
-    });
-    sent = sent || result.sent;
-  }
+    const senderUser = users.get(String(message.sender));
+    const senderEmails = new Set(
+      [senderUser?.email, senderUser?.organisationProfile?.contactEmail]
+        .map(normalizeEmail)
+        .filter(Boolean)
+    );
 
-  if (attempted && !sent) {
-    await Message.updateOne({ _id: message._id, readAt: null }, { $unset: { emailSentAt: 1 } });
+    const seen = new Set();
+    let sent = false;
+
+    for (const recipient of recipients) {
+      const email = normalizeEmail(recipient.email);
+      if (!email || seen.has(email) || senderEmails.has(email)) continue;
+      seen.add(email);
+
+      const identity = identityOf(recipient.user, companies);
+      const chatUrl = chatUrlFor(recipient.user.role, conversation._id);
+      console.log(`[chat-email] message ${message._id}: sending to ${email}`);
+      const result = await sendMailSafely({
+        to: email,
+        ...chatMessageEmail({
+          recipientName: identity.name,
+          senderLabel: displayLabel(sender),
+          propertyName: conversation.propertyName,
+          snippet,
+          chatUrl,
+        }),
+      });
+      if (result.sent) sent = true;
+      else console.error(`[chat-email] message ${message._id}: failed for ${email}: ${result.error || 'unknown error'}`);
+    }
+
+    if (!sent) {
+      console.warn(`[chat-email] message ${message._id}: no email delivered; will retry`);
+      await clearEmailClaim(message._id);
+    } else {
+      console.log(`[chat-email] message ${message._id}: delivered`);
+    }
+  } catch (err) {
+    await clearEmailClaim(message._id);
+    throw err;
   }
 };
 
-/** Fire-and-forget: never block chat send on SMTP. Sender is never emailed. */
-const queueReceiverEmail = (message) => {
-  notifyOne(message.toObject ? message.toObject() : message).catch(async (err) => {
-    console.error(`Chat email failed for message ${message._id}:`, err.message);
-    await Message.updateOne({ _id: message._id, readAt: null }, { $unset: { emailSentAt: 1 } }).catch(() => {});
-  });
-};
-
+/** Retry messages whose immediate email never completed successfully. */
 const notifyUnreadMessages = async () => {
   const cutoff = new Date(Date.now() - config.chat.unreadEmailAfterMs);
   const pending = await Message.find({
-    readAt: null,
     emailSentAt: null,
     createdAt: { $lte: cutoff },
   }).sort({ createdAt: 1 }).limit(50).lean();
@@ -422,8 +449,8 @@ const notifyUnreadMessages = async () => {
     try {
       await notifyOne(message);
     } catch (err) {
-      console.error(`Chat email failed for message ${message._id}:`, err.message);
-      await Message.updateOne({ _id: message._id, readAt: null }, { $unset: { emailSentAt: 1 } });
+      console.error(`[chat-email] message ${message._id}:`, err.message);
+      await clearEmailClaim(message._id);
     }
   }
 };
